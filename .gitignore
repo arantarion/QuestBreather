@@ -15,6 +15,11 @@ __pycache__/
 build/
 develop-eggs/
 dist/
+# Only publish the two reviewed standalone packages from the project root.
+!/dist/
+/dist/*
+!/dist/WeekendGamePicker.exe
+!/dist/weekend-game-picker_1.0.0_all.deb
 downloads/
 eggs/
 .eggs/

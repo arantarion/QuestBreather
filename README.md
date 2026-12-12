@@ -7,12 +7,14 @@ backlog by *"how good is it"* × *"can I finish it before I forget it"*.
 Everything runs on your PC. Your data stays in `data/` (SQLite + settings) — or, for the standalone app, in your
 user folder (see below).
 
-## Standalone app (no Python needed)
+## Run a prebuilt package
+
+Both packages are in `dist/`. The paths below start at the project root.
 
 | | File | How to run |
 |---|---|---|
-| **Windows 10/11** | `dist/WeekendGamePicker.exe` (~15 MB) | double-click. First time, Windows may say *"Windows protected your PC"* because the exe isn't code-signed → *More info* → *Run anyway*. |
-| **Debian / Ubuntu / Mint / Pop!_OS…** | `dist/weekend-game-picker_1.0.0_all.deb` (~2 MB) | `sudo apt install ./weekend-game-picker_1.0.0_all.deb`, then start *Weekend Game Picker* from the app menu or run `weekend-game-picker`. |
+| **Windows 10/11** | `dist/WeekendGamePicker.exe` (~15 MB) | Double-click the file. The executable is unsigned, so Windows may show a warning. Only run a copy you trust. |
+| **Debian / Ubuntu / Mint / Pop!_OS** | `dist/weekend-game-picker_1.0.0_all.deb` (~2 MB) | Run `sudo apt install ./dist/weekend-game-picker_1.0.0_all.deb`, then start *Weekend Game Picker* from the app menu or run `weekend-game-picker`. |
 
 The app opens in **its own window** using the web engine your system already has — WebView2 on Windows (part of
 Windows 10/11, also present when Edge was removed), WebKitGTK on Linux (the .deb pulls it in via `python3-gi` +
@@ -27,6 +29,9 @@ Data folder of the standalone app (delete it to start over):
 | `%LOCALAPPDATA%\WeekendGamePicker` | `~/.local/share/weekend-game-picker` | `~/Library/Application Support/Weekend Game Picker` |
 
 `app.log` in that folder has the output. Set `GAME_PICKER_DATA` to use another folder.
+
+**When sharing the app**, send just the package for the recipient's platform. Keep `data/` and the
+standalone data folder private. They can contain API keys in `settings.json` and sign-in tokens in `accounts.json`.
 
 **Building the packages** (from a checkout):
 
