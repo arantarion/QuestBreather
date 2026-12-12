@@ -5,13 +5,26 @@ import sys
 import threading
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
+ROOT = Path(__file__).resolve().parent.parent   # inside a PyInstaller build this is the unpacked bundle
 WEB_DIR = ROOT / "web"
+# Packaged builds (the .exe, the .deb) can't write next to the program, so they keep data per user.
+PACKAGED = bool(getattr(sys, "frozen", False)) or (ROOT / ".packaged").exists()
+
+
+def _user_data_dir() -> Path:
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "WeekendGamePicker"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Weekend Game Picker"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "weekend-game-picker"
+
+
+DATA_DIR = (Path(os.environ["GAME_PICKER_DATA"]).expanduser() if os.environ.get("GAME_PICKER_DATA")
+            else _user_data_dir() if PACKAGED else ROOT / "data")
 DB_PATH = DATA_DIR / "games.db"
 SETTINGS_PATH = DATA_DIR / "settings.json"
 
-DATA_DIR.mkdir(exist_ok=True)
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 DEFAULTS = {
     "steam_api_key": "",
@@ -21,6 +34,7 @@ DEFAULTS = {
     "opencritic_rapidapi_key": "",
     "opencritic_daily_limit": 20,
     "port": 8765,
+    "ui_prefs": None,            # the sidebar's filters/time budget, so they survive a new browser or the app window
 }
 
 _lock = threading.Lock()

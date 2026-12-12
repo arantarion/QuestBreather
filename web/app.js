@@ -30,7 +30,14 @@ const DEFAULT_PREFS = {
   unplayedOnly: false, hideUnknownLen: false, hideUnrated: false, showNonGames: false, genres: {}, tags: [], features: [], sort: "score",
 };
 let prefs = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem("prefs") || "{}") };
-const savePrefs = () => localStorage.setItem("prefs", JSON.stringify(prefs));
+// Prefs live on the server (so the app window, any browser and any port see the same ones); localStorage is
+// only a fast first paint / fallback.
+let prefsTimer;
+const savePrefs = () => {
+  localStorage.setItem("prefs", JSON.stringify(prefs));
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => api("/api/prefs", { prefs }).catch(() => {}), 400);
+};
 
 let games = [];
 let ranked = [];
@@ -817,11 +824,24 @@ function bindControls() {
   new IntersectionObserver((es) => es[0].isIntersecting && renderMore(), { rootMargin: "800px" }).observe($("#sentinel"));
 }
 
-makeSteppers();
-bindControls();
-syncSteppers();
-loadGames().then(() => {
-  pollStatus();
-  if (!games.length) toast("Reading your libraries… this takes a few seconds.", 5000);
-  setTimeout(() => { if (!games.length) loadGames(); }, 4000);
-});
+// Tell the server a page is open (it quits after the last tab closes when it has no app window).
+const ping = () => fetch("/api/ping", { method: "POST" }).catch(() => {});
+ping();
+setInterval(ping, 20000);
+addEventListener("pagehide", () => navigator.sendBeacon("/api/bye"));
+
+(async () => {
+  try {
+    const sp = await api("/api/prefs");
+    if (sp.prefs) prefs = { ...DEFAULT_PREFS, ...sp.prefs };
+    else if (localStorage.getItem("prefs")) savePrefs();   // first start with server-side prefs: move them over
+  } catch { /* server too old or unreachable: keep local prefs */ }
+  makeSteppers();
+  bindControls();
+  syncSteppers();
+  loadGames().then(() => {
+    pollStatus();
+    if (!games.length) toast("Reading your libraries… this takes a few seconds.", 5000);
+    setTimeout(() => { if (!games.length) loadGames(); }, 4000);
+  });
+})();

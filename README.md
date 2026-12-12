@@ -4,9 +4,43 @@ A local web app that knows every game you own on **Steam, GOG, Epic and Amazon**
 pulls **play times** from HowLongToBeat and **ratings** from Metacritic / Steam users / OpenCritic, and ranks your
 backlog by *"how good is it"* × *"can I finish it before I forget it"*.
 
-Everything runs on your PC. Your data stays in `data/` (SQLite + settings).
+Everything runs on your PC. Your data stays in `data/` (SQLite + settings) — or, for the standalone app, in your
+user folder (see below).
 
-## Start
+## Standalone app (no Python needed)
+
+| | File | How to run |
+|---|---|---|
+| **Windows 10/11** | `dist/WeekendGamePicker.exe` (~15 MB) | double-click. First time, Windows may say *"Windows protected your PC"* because the exe isn't code-signed → *More info* → *Run anyway*. |
+| **Debian / Ubuntu / Mint / Pop!_OS…** | `dist/weekend-game-picker_1.0.0_all.deb` (~2 MB) | `sudo apt install ./weekend-game-picker_1.0.0_all.deb`, then start *Weekend Game Picker* from the app menu or run `weekend-game-picker`. |
+
+The app opens in **its own window** using the web engine your system already has — WebView2 on Windows (part of
+Windows 10/11, also present when Edge was removed), WebKitGTK on Linux (the .deb pulls it in via `python3-gi` +
+`gir1.2-webkit2-4.1`). No browser is bundled. Closing the window quits the app. If the window can't be shown, it
+opens in your default browser instead and quits about a minute after you close the last tab. Links and store
+sign-in pages open in your normal browser.
+
+Data folder of the standalone app (delete it to start over):
+
+| Windows | Linux | macOS |
+|---|---|---|
+| `%LOCALAPPDATA%\WeekendGamePicker` | `~/.local/share/weekend-game-picker` | `~/Library/Application Support/Weekend Game Picker` |
+
+`app.log` in that folder has the output. Set `GAME_PICKER_DATA` to use another folder.
+
+**Building the packages** (from a checkout):
+
+```bash
+pip install -r requirements.txt -r requirements-build.txt
+python packaging/build.py exe   # on Windows → dist/WeekendGamePicker.exe  (PyInstaller)
+python packaging/build.py deb   # on any OS  → dist/weekend-game-picker_<version>_all.deb
+```
+
+The .deb is architecture-independent: it uses the system's `python3` (3.10+) and ships the app plus pure-Python
+builds of its dependencies, so one file works on x86 and ARM. `packaging/make_icons.py` regenerates the icons from
+`web/logo.svg`. To run from source in a window instead of a browser tab: `python app.py --window`.
+
+## Start from source
 
 Needs Python 3.10+. The first run creates a Python environment and installs one package.
 

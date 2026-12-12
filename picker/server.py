@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import accounts, enrich
+from . import launcher
 from .config import WEB_DIR, heroic_path, load_settings, save_settings, steam_path
 from .db import DB
 from .importers import detect_steam_user, sync_all
@@ -80,6 +81,10 @@ class Handler(BaseHTTPRequestHandler):
                                    "settings": public_settings()})
             if u.path == "/api/status":
                 return self._json(enricher.snapshot())
+            if u.path == "/api/hello":
+                return self._json({"app": launcher.APP_ID})
+            if u.path == "/api/prefs":
+                return self._json({"prefs": load_settings().get("ui_prefs")})
             if u.path == "/api/settings":
                 return self._json(public_settings())
             if u.path == "/api/hltb_search":
@@ -96,7 +101,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         u = urlparse(self.path)
         try:
+            if u.path == "/api/ping":
+                launcher.presence.ping()
+                return self._json({"ok": True})
+            if u.path == "/api/bye":
+                launcher.presence.bye()
+                return self._json({"ok": True})
             b = self._body()
+            if u.path == "/api/prefs":
+                if isinstance(b.get("prefs"), dict):
+                    save_settings({"ui_prefs": b["prefs"]})
+                return self._json({"ok": True})
             if u.path == "/api/sync":
                 return self._json({"results": do_sync()})
             if u.path == "/api/enrich":
@@ -180,11 +195,26 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def main(open_browser=True, auto=True):
+def main(ui="browser", auto=True):
+    """ui: "window" (own app window, quits when it's closed), "browser" (default browser, Ctrl+C to quit)
+    or "none"."""
     port = int(load_settings().get("port") or 8765)
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    url = f"http://localhost:{port}/"
-    print(f"Game picker running at {url}  (Ctrl+C to quit)")
+    try:
+        httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    except OSError:
+        if launcher.is_our_server(port):              # already running: just show it again
+            url = f"http://127.0.0.1:{port}/"
+            print(f"Game picker is already running at {url}")
+            if ui == "window":
+                launcher.run_window(url) or launcher.run_browser(url, until_closed=False)
+            elif ui == "browser":
+                launcher.run_browser(url, until_closed=False)
+            return
+        print(f"Port {port} is taken by another program; using a free one.")
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = httpd.server_address[1]
+    url = f"http://{'127.0.0.1' if ui == 'window' else 'localhost'}:{port}/"
+    print(f"Game picker running at {url}" + ("" if ui == "window" else "  (Ctrl+C to quit)"))
     if auto:
         def boot():
             print("Syncing libraries…")
@@ -193,7 +223,17 @@ def main(open_browser=True, auto=True):
             enricher.start()
             print("Fetching metadata in the background (resumes where it left off).")
         threading.Thread(target=boot, daemon=True).start()
-    if open_browser:
+    if ui == "window":
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            if not launcher.run_window(url):
+                launcher.run_browser(url, until_closed=True)
+        finally:
+            enricher.stop()
+            httpd.shutdown()
+        print("Window closed – bye.")
+        return
+    if ui == "browser":
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()

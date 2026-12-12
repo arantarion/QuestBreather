@@ -176,3 +176,7 @@ pyrightconfig.json
 # End of https://www.toptal.com/developers/gitignore/api/python
 
 .claude/
+
+# Local app data written at runtime (app-window browser profile, logs)
+data/webview/
+data/app.log
