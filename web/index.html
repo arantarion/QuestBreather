@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekend Game Picker</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img src="logo.svg" alt="" class="logo"><span class="wordmark"><span class="wm-a">Weekend</span> Game Picker</span></div>
+  <div class="top-actions">
+    <button id="progressPill" class="pill" title="Metadata fetching status">…</button>
+    <button id="btnSync" class="btn ghost" title="Re-read your Steam and Heroic libraries">⟳ Sync libraries</button>
+    <button id="btnSettings" class="btn ghost">⚙ Settings</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <section>
+      <h3>My time</h3>
+      <label class="row">Weekend <input type="number" id="weekendHours" min="0" max="48" step="1" data-unit="h"></label>
+      <label class="row" title="All weekday gaming time combined, in hours per week">Weekdays (total) <input type="number" id="weekdayHours" min="0" max="40" step="0.5" data-unit="h"></label>
+      <label class="row">Finish within (weeks) <input type="number" id="weeks" min="1" max="12" step="1"></label>
+      <label class="row">I play
+        <select id="playstyle">
+          <option value="main">Main story</option>
+          <option value="extra">Main + extras</option>
+          <option value="comp">Completionist</option>
+        </select>
+      </label>
+      <div class="budget" id="budget"></div>
+    </section>
+
+    <section>
+      <h3>Ranking</h3>
+      <label class="slider">Quality <input type="range" id="alpha" min="0" max="100"> Fits my time</label>
+      <label class="slider" title="Grand strategy, 4X, CRPGs, open worlds… are hard to pick back up after a week away">
+        Memory-heavy penalty <input type="range" id="friction" min="0" max="60"> <b id="frictionVal"></b></label>
+      <label class="check"><input type="checkbox" id="sessionFits"> Session-based games (roguelikes, arcade, puzzle…) always fit</label>
+      <label class="check"><input type="checkbox" id="remaining"> Count only remaining time for games I'm playing</label>
+    </section>
+
+    <section>
+      <h3>Filters</h3>
+      <input type="search" id="search" placeholder="Search title, tag, developer…">
+      <h4>Stores <small>(none selected = all)</small></h4>
+      <div class="store-grid" id="storeChips"></div>
+      <label class="row" style="margin-top:12px">Status
+        <select id="statusFilter">
+          <option value="open">Backlog + playing</option>
+          <option value="backlog">Backlog</option>
+          <option value="playing">Playing</option>
+          <option value="finished">Played</option>
+          <option value="dropped">Dropped</option>
+          <option value="wishlist">Want to play</option>
+          <option value="hidden">Hidden</option>
+          <option value="all">All (except hidden)</option>
+        </select>
+      </label>
+      <label class="row">Max hours <input type="number" id="maxHours" min="1" step="1" placeholder="any" data-start="20" data-unit="h"></label>
+      <label class="row">Min quality <input type="number" id="minQuality" min="0" max="100" step="5" placeholder="any" data-start="70"></label>
+      <label class="row">Released from <input type="number" id="yearFrom" min="1980" max="2100" step="1" placeholder="any" data-start="2015"></label>
+      <label class="check"><input type="checkbox" id="installedOnly"> Installed only</label>
+      <label class="check"><input type="checkbox" id="unplayedOnly"> Barely played (&lt; 2h)</label>
+      <label class="check"><input type="checkbox" id="hideUnknownLen"> Hide unknown length</label>
+      <label class="check"><input type="checkbox" id="hideUnrated"> Hide unrated</label>
+      <label class="check"><input type="checkbox" id="showNonGames"> Show tools / soundtracks / demos</label>
+
+      <h4>Genres <small>(click: include · again: exclude)</small></h4>
+      <div class="chips" id="genreChips"></div>
+      <h4>Tags</h4>
+      <input list="tagList" id="tagInput" placeholder="Add tag filter…  e.g. Roguelike">
+      <datalist id="tagList"></datalist>
+      <div class="chips" id="tagChips"></div>
+      <h4>Features</h4>
+      <div class="chips" id="featureChips"></div>
+    </section>
+    <div class="sidebar-foot">
+      <button class="reset-btn" id="btnReset" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.6 2.2v2.6h2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Reset filters</span><span class="badge" id="filterCount"></span>
+      </button>
+    </div>
+  </aside>
+
+  <main>
+    <section id="nowPlaying" class="now-playing hidden">
+      <h2>Continue where you left off</h2>
+      <div class="np-list" id="npList"></div>
+    </section>
+
+    <div class="toolbar">
+      <div id="count"></div>
+      <div class="toolbar-right">
+        <label>Sort
+          <select id="sort">
+            <option value="score">Best pick for me</option>
+            <option value="quality">Quality</option>
+            <option value="short">Shortest first</option>
+            <option value="long">Longest first</option>
+            <option value="title">Title</option>
+            <option value="year">Newest</option>
+            <option value="played">Recently played</option>
+          </select>
+        </label>
+        <button class="btn primary" id="btnPick">🎲 Pick for this weekend</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div id="sentinel"></div>
+    <div class="empty hidden" id="empty">No games match these filters.</div>
+  </main>
+</div>
+
+<!-- detail drawer -->
+<div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+
+<!-- pick modal -->
+<div class="modal hidden" id="pickModal">
+  <div class="modal-box wide">
+    <div class="modal-head"><h2>Your picks for this weekend</h2><button class="x" data-close>✕</button></div>
+    <p class="muted" id="pickHint"></p>
+    <div class="pick-list" id="pickList"></div>
+    <div class="modal-foot"><button class="btn" id="btnReroll">🎲 Reroll</button></div>
+  </div>
+</div>
+
+<!-- settings modal -->
+<div class="modal hidden" id="settingsModal">
+  <div class="modal-box">
+    <div class="modal-head"><h2>Settings</h2><button class="x" data-close>✕</button></div>
+    <div class="form">
+      <h4>Steam</h4>
+      <p class="muted">Without an API key only games you've installed, played or opened show up. Get a free key at
+        <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a>
+        (any domain name, e.g. <code>localhost</code>). Your profile's <i>Game details</i> must be public.</p>
+      <label>Steam Web API key <input type="password" id="sSteamKey" placeholder="unchanged"></label>
+      <label>SteamID64 <input type="text" id="sSteamId" placeholder=""></label>
+      <h4>GOG, Epic &amp; Amazon accounts (optional)</h4>
+      <p class="muted">Only needed if you don't use Heroic Launcher, or want your owned list straight from the store.
+        You sign in on the store's own website and paste back what it shows — your password never goes through this app.
+        Sign-in tokens stay in <code>data/accounts.json</code> on this computer.</p>
+      <div class="accounts" id="accounts"></div>
+      <h4>OpenCritic (optional)</h4>
+      <p class="muted">Uses the OpenCritic API on RapidAPI (free plan has a small daily quota). Without it, critic scores come
+        from Metacritic via Steam.</p>
+      <label>RapidAPI key <input type="password" id="sOcKey" placeholder="unchanged"></label>
+      <label>Max requests per day <input type="number" id="sOcLimit" min="0" max="1000"></label>
+      <h4>Paths (leave empty to auto-detect)</h4>
+      <label>Steam folder <input type="text" id="sSteamPath"></label>
+      <label>Heroic config folder <input type="text" id="sHeroicPath"></label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="btnRetry" title="Retry games that weren't found on Steam/HLTB">Retry not-found</button>
+      <button class="btn primary" id="btnSaveSettings">Save & sync</button>
+    </div>
+    <div id="statusDetail" class="status-detail"></div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

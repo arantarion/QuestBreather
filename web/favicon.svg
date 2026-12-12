@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Same mark as logo.svg with heavier strokes so it survives 16px tabs -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8aa6ff"/>
+      <stop offset="1" stop-color="#4fdcaa"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#0f1115" stroke-opacity=".22" stroke-width="7"/>
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#0f1115" stroke-width="7" stroke-linecap="round"
+          stroke-dasharray="84 126" transform="rotate(-90 32 32)"/>
+  <path d="M27.5 22.5 Q26 21.8 26 23.5 V40.5 Q26 42.2 27.5 41.5 L42.5 33.2 Q44 32 42.5 30.8 Z" fill="#0f1115"/>
+</svg>
