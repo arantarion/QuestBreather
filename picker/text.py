@@ -23,6 +23,31 @@ def clean_title(title: str) -> str:
     return t.strip(" -:–—") or (title or "").strip()
 
 
+_LONG_DASH_RE = re.compile(r"\s*[–—―]\s*")                # en/em dashes, spaced or not
+_LONE_PUNCT_RE = re.compile(r"\s+[-|/~:·•]+\s+")           # " - ", " | " … (keeps Half-Life, Spider-Man)
+# Store-only suffixes that search sites don't have (only stripped for searching, not from the merge key).
+_SEARCH_SUFFIX_RE = re.compile(r"\s*(?:\s[-:]\s*|:\s*)(?:ce|se|collector'?s edition|steam edition)\s*$"
+                               r"|\s+steam edition\s*$", re.I)
+_RERELEASE_RE = re.compile(r"\s*[:\-–—]?\s*\b(hd\s+)?(remastered|remaster|remake|redux|reforged|reloaded|"
+                           r"anniversary|hd|enhanced|renewed|revisited)\s*$", re.I)
+
+
+def search_queries(title: str) -> list[str]:
+    """Queries to try on search sites that require every word to match (HowLongToBeat, OpenCritic).
+
+    1. the clean title with stand-alone dashes/separators removed ("Wild Hunt — Remastered" → "Wild Hunt Remastered")
+    2. as a fallback, without a trailing re-release word ("BioShock Remastered" → "BioShock"): the original's
+       length is a fair stand-in. Other subtitles are kept – "Splinter Cell - Chaos Theory" is its own game.
+    """
+    q0 = _SEARCH_SUFFIX_RE.sub("", clean_title(title).replace("’", "'").replace("‘", "'")).strip() or clean_title(title)
+    q1 = re.sub(r"\s+", " ", _LONE_PUNCT_RE.sub(" ", _LONG_DASH_RE.sub(" ", q0))).strip() or q0
+    out = [q1]
+    q2 = _DIRCUT_RE.sub("", _RERELEASE_RE.sub("", q1)).strip(" :-")
+    if len(q2) >= 3:
+        out.append(q2)
+    return [q for i, q in enumerate(out) if q and q not in out[:i]]
+
+
 def norm_title(title: str) -> str:
     """Aggressively normalized key used to merge the same game across stores."""
     t = clean_title(title)

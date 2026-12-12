@@ -12,7 +12,7 @@ from . import net
 from .db import DB
 from .importers import import_steam
 from .config import load_settings
-from .text import clean_title, norm_title, similarity
+from .text import clean_title, norm_title, search_queries, similarity
 
 PLACEHOLDER = "Steam app "
 
@@ -95,14 +95,22 @@ def _hltb_call(fn):
 
 def hltb_search(title: str) -> dict:
     from howlongtobeatpy import HowLongToBeat
-    q = clean_title(title)
-    res = _hltb_call(lambda: HowLongToBeat(0.3).search(q))
-    cands = [_hltb_entry(e) for e in res]
-    for c in cands:
-        c["similarity"] = max(c["similarity"], round(similarity(q, c["name"] or ""), 3))
-    cands.sort(key=lambda c: (-c["similarity"], c["type"] != "game", c["main"] is None))
-    best = cands[0] if cands and cands[0]["similarity"] >= 0.75 else None
-    return {"best": best, "query": q, "candidates": cands[:6]}
+    first = None
+    for n, q in enumerate(search_queries(title)):   # e.g. "Wild Hunt — Remastered" fails: every word must match
+        res = _hltb_call(lambda: HowLongToBeat(0.3).search(q))
+        cands = [_hltb_entry(e) for e in res]
+        for c in cands:
+            c["similarity"] = max(c["similarity"], round(similarity(q, c["name"] or ""), 3))
+        cands.sort(key=lambda c: (-c["similarity"], c["type"] != "game", c["main"] is None))
+        # The fallback query (re-release word dropped) is short, so a loose match there is often another game
+        # ("DOOM II" → "Doom II RPG"): only accept a near-exact name for it.
+        best = cands[0] if cands and cands[0]["similarity"] >= (0.75 if n == 0 else 0.92) else None
+        result = {"best": best, "query": q, "candidates": cands[:6]}
+        if best:
+            return result
+        if first is None or (not first["candidates"] and cands):
+            first = result
+    return first
 
 
 def hltb_by_id(hid: int) -> dict | None:
@@ -116,7 +124,7 @@ OC_HOST = "opencritic-api.p.rapidapi.com"
 
 def opencritic(title: str, key: str, stop=None) -> dict:
     h = {"X-RapidAPI-Key": key, "X-RapidAPI-Host": OC_HOST}
-    q = clean_title(title)
+    q = search_queries(title)[0]
     res = net.get_json(f"https://{OC_HOST}/game/search", {"criteria": q}, headers=h, stop=stop) or []
     best = None
     for it in res[:8]:
