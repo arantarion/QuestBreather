@@ -177,6 +177,5 @@ pyrightconfig.json
 
 .claude/
 
-# Local app data written at runtime (app-window browser profile, logs)
-data/webview/
-data/app.log
+# Local app data: library cache, settings (API keys) and store sign-in tokens. Never commit.
+data/
