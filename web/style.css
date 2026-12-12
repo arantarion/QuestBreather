@@ -281,3 +281,22 @@ main { padding: 16px 22px 60px; min-width: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
 .acct-paste input:disabled { opacity: .6; }
+
+/* scrollbars: slim rounded thumb on the panel colour; brighter on hover, logo gradient while dragging.
+   Chromium/WebView2/WebKitGTK use ::-webkit-scrollbar; Firefox-based browsers get the standard properties. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--bg); }
+.sidebar::-webkit-scrollbar-track, .drawer::-webkit-scrollbar-track, .modal-box::-webkit-scrollbar-track,
+.sidebar::-webkit-scrollbar-corner, .drawer::-webkit-scrollbar-corner, .modal-box::-webkit-scrollbar-corner { background: var(--panel); }
+::-webkit-scrollbar-thumb { background: #343b48; border-radius: 999px; border: 3px solid transparent; background-clip: padding-box;
+  min-height: 48px; }
+.sidebar::-webkit-scrollbar-thumb { background-color: #2a303b; }          /* quieter until you're in the sidebar */
+.sidebar:hover::-webkit-scrollbar-thumb { background-color: #3a4250; }
+::-webkit-scrollbar-thumb:hover, .sidebar::-webkit-scrollbar-thumb:hover { background-color: #4d5667; border-width: 2px; }
+::-webkit-scrollbar-thumb:active, .sidebar::-webkit-scrollbar-thumb:active {
+  background-image: linear-gradient(180deg, var(--accent), var(--accent2)); border-width: 2px; }
+::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+@supports not selector(::-webkit-scrollbar) {
+  html, .drawer, .modal-box { scrollbar-width: thin; scrollbar-color: #3a4250 var(--bg); }
+  .sidebar, .drawer, .modal-box { scrollbar-color: #3a4250 var(--panel); }
+}
